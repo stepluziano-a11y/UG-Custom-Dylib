@@ -1,17 +1,37 @@
 name: Build CustomUG Dylib
 
 on:
-  workflow_dispatch:
   push:
-    paths:
-      - 'Tweak.m'
+  workflow_dispatch:
+    inputs:
+      mac_runner:
+        description: 'เลือกเครื่อง Mac ที่ต้องการใช้บิลด์'
+        required: true
+        default: 'macos-14'
+        type: choice
+        options:
+          - macos-14
+          - macos-15
+          - macos-15-intel
+          - macos-latest
+
+# ยกเลิกรันเก่าที่ยังค้างคิวอยู่อัตโนมัติเมื่อสั่งบิลด์ใหม่
+concurrency:
+  group: build-dylib-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.mac_runner || 'macos-14' }}
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Show runner & Xcode info
+        run: |
+          sw_vers
+          xcodebuild -version
 
       - name: Compile arm64 dylib
         run: |
@@ -22,6 +42,7 @@ jobs:
             -miphoneos-version-min=15.0 \
             -dynamiclib \
             -fobjc-arc \
+            -lobjc \
             -framework UIKit \
             -framework Foundation \
             -framework QuartzCore \
